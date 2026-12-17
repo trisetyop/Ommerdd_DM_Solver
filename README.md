@@ -12,6 +12,7 @@ Ditujukan untuk **pendidikan ilmu resep SMK Farmasi** dan **farmasetika dasar S1
 
 ## Fitur Utama
 
+- **Latihan Soal**: resep acak, isian jawaban, penilaian, dan pembahasan.
 - **Perhitungan Dosis Maksimum (DM)**:
   - Mendukung sediaan *Puyer/Kapsul/Tablet*, *Sirup/Potio*, *Emulsi*, dan *Suspensi* (dengan dukungan *d.t.d.* dan DM gabungan).
   - Rumus dosis anak/dewasa: Otomatis berdasarkan usia, *Young*, *Dilling*, *Fried*, *Clark* (berat badan), dan Dewasa.

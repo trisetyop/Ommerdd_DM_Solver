@@ -14,6 +14,9 @@ Public Class FormDM
     End Sub
     Private grid As New TableLayoutPanel()
     Private bar As New FlowLayoutPanel()
+    Private cTulis As ComboBox
+    Private bBJ, bPGA As Button
+    Private menuLain As New ContextMenuStrip()
     Private cbBentuk, cbObat, cbSendok, cbSatuan, cbRumus As ComboBox
     Private cbBahan As ComboBox
     Private tMinyak, tPlus, tFaktor, tAir As TextBox
@@ -40,18 +43,21 @@ Public Class FormDM
         cbBentuk = Pilih("Bentuk sediaan", "Puyer/Kapsul/Tablet", "Sirup/Potio", "Emulsi", "Suspensi")
         cbObat = Pilih("Nama obat")
         cbObat.DropDownStyle = ComboBoxStyle.DropDown
+        grid.SetColumnSpan(cbObat, 2)
+        cbObat.Width = 360 : cbObat.DropDownWidth = 360
         tDm1 = Isian("DM 1x dewasa (mg)")
         tDmH = Isian("DM 1 hari dewasa (mg)")
         tJml = Isian("Jumlah obat di R/ (mg)")
+        cTulis = Pilih("Ditulis di R/ sebagai", "mg per botol", "mg/cth (5 ml)", "mg/cp (8 ml)", "mg/C (15 ml)")
         tNo = Isian("Numero (No.)")
         chkDtd.Text = "Ada d.t.d" : Baris("", chkDtd)
         tKali = Isian("Signa: kali sehari")
-        tPakai = Isian("Bungkus/tablet sekali minum")
+        tPakai = Isian("Sekali minum (bungkus/sendok)")
         tIsi = Isian("Sirup: isi per botol")
         cbSatuan = Pilih("Satuan isi", "ml", "gram")
         tSir = Isian("Sirup simpleks di R/ (g)")
         tBJ = Isian("BJ manual (jika sirup kosong)")
-        cbSendok = Pilih("Sendok", "cth = 5 ml", "cp = 8 ml", "C = 15 ml")
+        cbSendok = Pilih("Sendok yang diminum", "cth = 5 ml", "cp = 8 ml", "C = 15 ml")
         cbBahan = Pilih("Emulgator/pensuspensi", "PGA - minyak lemak", "PGA - oleum ricini", "PGA - minyak atsiri", "PGA - lemak padat", "PGA - parafin liquid", "PGA - balsam", "PGS - obat keras", "PGS - obat tidak keras", "Tragakan", "CMC-Na")
         cbBahan.DropDownWidth = 230
         tMinyak = Isian("Emulsi: berat minyak (g)")
@@ -64,13 +70,16 @@ Public Class FormDM
         tBln = Isian("Usia: bulan")
         tBB = Isian("Berat badan (kg)")
         cbRumus = Pilih("Rumus", "Otomatis (usia)", "Young", "Dilling", "Fried", "Clark (BB)", "Dewasa")
-        Tombol("HITUNG", AddressOf Hitung)
-        Tombol("HITUNG BJ saja", AddressOf HitungBJ)
-        Tombol("HITUNG PGA/PGS saja", AddressOf HitungKorpus)
-        TombolMenu("Saturasi & Effervescent", AddressOf BukaSaturasi)
-        TombolMenu("Isotonis & HLB", AddressOf BukaIsoHlb)
-        TombolMenu("Elektrolit mEq", AddressOf BukaMeq)
-        TombolMenu("Kloramfenikol", AddressOf BukaKloram)
+        bBJ = Tombol("HITUNG BJ saja", AddressOf HitungBJ)
+        bPGA = Tombol("HITUNG PGA/PGS saja", AddressOf HitungKorpus)
+        TombolMenu("Latihan Soal", AddressOf BukaLatihan)
+        menuLain.Items.Add("Saturasi && Effervescent", Nothing, AddressOf BukaSaturasi)
+        menuLain.Items.Add("Isotonis && HLB", Nothing, AddressOf BukaIsoHlb)
+        menuLain.Items.Add("Elektrolit (mEq)", Nothing, AddressOf BukaMeq)
+        menuLain.Items.Add("Farmakokinetik / Biofarmasi", Nothing, AddressOf BukaPK)
+        menuLain.Items.Add("Regresi semilog (grafik)", Nothing, AddressOf BukaSemilog)
+        menuLain.Items.Add("Kloramfenikol", Nothing, AddressOf BukaKloram)
+        TombolMenu("Solver lain...", Sub(x As Object, y As EventArgs) menuLain.Show(DirectCast(x, Control), 0, DirectCast(x, Control).Height))
         Tombol("Tambah ke DM gabungan", AddressOf Gabung)
         Tombol("Reset gabungan", AddressOf ResetGab)
         TombolMenu("Simpan laporan", AddressOf Simpan)
@@ -93,7 +102,16 @@ Public Class FormDM
         bar.BackColor = Color.White
         Dim kepala As New HeaderEmo()
         Controls.Add(papan)
-        Controls.Add(grid)
+        Dim kiri As New Panel()
+        kiri.Dock = DockStyle.Left : kiri.Width = 400 : kiri.BackColor = Color.White
+        Dim bHitung As New Button()
+        bHitung.Text = "HITUNG" : bHitung.Dock = DockStyle.Bottom : bHitung.Height = 48
+        AddHandler bHitung.Click, AddressOf Hitung
+        AcceptButton = bHitung
+        grid.Dock = DockStyle.Fill
+        kiri.Controls.Add(grid)
+        kiri.Controls.Add(bHitung)
+        Controls.Add(kiri)
         Controls.Add(bar)
         Controls.Add(kepala)
         tOut.Text = "Halo! Isi data resep di kiri, lalu klik HITUNG."
@@ -101,13 +119,16 @@ Public Class FormDM
         MuatData()
         AddHandler cbObat.SelectedIndexChanged, AddressOf PilihObat
         AddHandler cbBentuk.SelectedIndexChanged, AddressOf GantiBentuk
+        AddHandler cTulis.SelectedIndexChanged, AddressOf Atur
+        AddHandler cbSatuan.SelectedIndexChanged, AddressOf Atur
+        AddHandler cbRumus.SelectedIndexChanged, AddressOf Atur
         GantiBentuk(Nothing, Nothing)
     End Sub
 
     Private Sub Baris(label As String, c As Control)
         Dim l As New Label()
         l.Text = label : l.AutoSize = True : l.Margin = New Padding(3, 7, 3, 3)
-        c.Width = 170
+        c.Width = 170 : c.Tag = l
         grid.Controls.Add(l) : grid.Controls.Add(c)
     End Sub
     Private Function Isian(label As String) As TextBox
@@ -125,13 +146,14 @@ Public Class FormDM
         Baris(label, c)
         Return c
     End Function
-    Private Sub Tombol(teks As String, aksi As EventHandler)
+    Private Function Tombol(teks As String, aksi As EventHandler) As Button
         Dim b As New Button()
         b.Text = teks : b.Width = 340 : b.Height = 30
         AddHandler b.Click, aksi
         grid.Controls.Add(b)
         grid.SetColumnSpan(b, 2)
-    End Sub
+        Return b
+    End Function
 
     Private Sub TombolMenu(teks As String, aksi As EventHandler)
         Dim b As New Button()
@@ -159,15 +181,34 @@ Public Class FormDM
         End If
     End Sub
     Private Sub GantiBentuk(s As Object, e As EventArgs)
-        Dim sirup As Boolean = (cbBentuk.SelectedIndex >= 1)
-        tSir.Enabled = sirup : tIsi.Enabled = sirup : cbSatuan.Enabled = sirup : tBJ.Enabled = sirup : cbSendok.Enabled = sirup
-        tPakai.Enabled = Not sirup
-        Dim em As Boolean = (cbBentuk.SelectedIndex = 2)
-        Dim su As Boolean = (cbBentuk.SelectedIndex = 3)
-        cbBahan.Enabled = em OrElse su : tFaktor.Enabled = em OrElse su : tAir.Enabled = em OrElse su
-        tMinyak.Enabled = em : tPlus.Enabled = em
-        If em Then cbBahan.SelectedIndex = 0
-        If su Then cbBahan.SelectedIndex = 6
+        If cbBentuk.SelectedIndex = 2 Then cbBahan.SelectedIndex = 0
+        If cbBentuk.SelectedIndex = 3 Then cbBahan.SelectedIndex = 6
+        Atur(Nothing, Nothing)
+    End Sub
+
+    Private Sub Tampilkan(ada As Boolean, ParamArray daftar() As Control)
+        For Each c As Control In daftar
+            c.Visible = ada
+            If TypeOf c.Tag Is Label Then DirectCast(c.Tag, Label).Visible = ada
+        Next
+    End Sub
+
+    Private Sub Atur(s As Object, e As EventArgs)
+        Dim cair As Boolean = (cbBentuk.SelectedIndex >= 1)
+        Dim emulsi As Boolean = (cbBentuk.SelectedIndex = 2)
+        Dim susp As Boolean = (cbBentuk.SelectedIndex = 3)
+        Dim botol As Boolean = cair AndAlso cTulis.SelectedIndex = 0
+        Dim gram As Boolean = botol AndAlso cbSatuan.Text = "gram"
+        grid.SuspendLayout()
+        Tampilkan(cair, cTulis, cbSendok)
+        Tampilkan(Not cair OrElse botol, tNo, chkDtd)
+        Tampilkan(botol OrElse susp, tIsi)
+        Tampilkan(botol, cbSatuan)
+        Tampilkan(gram, tSir, tBJ, bBJ)
+        Tampilkan(emulsi OrElse susp, cbBahan, tFaktor, tAir, bPGA)
+        Tampilkan(emulsi, tMinyak, tPlus)
+        Tampilkan(cbRumus.Text.StartsWith("Clark"), tBB)
+        grid.ResumeLayout()
     End Sub
 
     Private Function Angka(t As TextBox, nama As String, bolehKosong As Boolean) As Double
@@ -192,7 +233,9 @@ Public Class FormDM
             Dim dmH As Double = Angka(tDmH, "DM 1 hari", True)
             If dm1 = 0 AndAlso dmH = 0 Then Throw New ApplicationException("Isi minimal salah satu DM.")
             Dim jml As Double = Angka(tJml, "Jumlah obat", False)
-            Dim nomor As Double = Angka(tNo, "Numero", False)
+            Dim perTakar As Boolean = sirup AndAlso cTulis.SelectedIndex > 0
+            Dim nomor As Double = 1
+            If Not perTakar Then nomor = Angka(tNo, "Numero", False)
             Dim kali As Double = Angka(tKali, "Kali sehari", False)
             Dim thn As Double = Angka(tThn, "Usia tahun", True)
             Dim bln As Double = Angka(tBln, "Usia bulan", True)
@@ -243,7 +286,11 @@ Public Class FormDM
             o.AppendLine()
             o.AppendLine("LANGKAH 1 - DIKETAHUI (baca resepnya)")
             o.AppendLine("   Obat    : " & cbObat.Text)
-            o.AppendLine("   Di R/   : " & F(jml) & " mg, No. " & F(nomor) & If(chkDtd.Checked, ", d.t.d", ", tanpa d.t.d"))
+            If perTakar Then
+                o.AppendLine("   Di R/   : " & F(jml) & " " & cTulis.Text)
+            Else
+                o.AppendLine("   Di R/   : " & F(jml) & " mg, No. " & F(nomor) & If(chkDtd.Checked, ", d.t.d", ", tanpa d.t.d"))
+            End If
             o.AppendLine("   Signa   : " & F(kali) & " x sehari")
             o.AppendLine("   Pasien  : " & F(thn) & " th " & F(bln) & " bln, BB " & If(bb > 0, F(bb) & " kg", "-"))
             o.AppendLine("   DM dewasa 1x     : " & If(dm1 > 0, F(dm1) & " mg", "-"))
@@ -286,20 +333,34 @@ Public Class FormDM
 
             Dim unit As Double = jml
             Dim wadah As String = If(sirup, "botol", "bungkus")
-            o.AppendLine("LANGKAH 4 - OBAT DALAM 1 " & wadah.ToUpper())
-            If chkDtd.Checked Then
-                o.AppendLine("   Ada d.t.d, artinya jumlah di R/ SUDAH untuk 1 " & wadah & ".")
-                o.AppendLine("   Jadi tidak perlu dibagi: " & F(unit) & " mg")
+            If perTakar Then
+                o.AppendLine("LANGKAH 4 - KEKUATAN OBAT")
+                o.AppendLine("   Sudah tertulis " & F(jml) & " " & cTulis.Text & ",")
+                o.AppendLine("   jadi tidak perlu No., d.t.d, atau volume botol.")
             Else
-                unit = jml / nomor
-                o.AppendLine("   Tanpa d.t.d, jumlah di R/ untuk SEMUA, jadi dibagi No.")
-                Pecahan(o, "1 " & wadah & " = ", F(jml), F(nomor), " = " & F(unit) & " mg")
+                o.AppendLine("LANGKAH 4 - OBAT DALAM 1 " & wadah.ToUpper())
+                If chkDtd.Checked Then
+                    o.AppendLine("   Ada d.t.d, artinya jumlah di R/ SUDAH untuk 1 " & wadah & ".")
+                    o.AppendLine("   Jadi tidak perlu dibagi: " & F(unit) & " mg")
+                Else
+                    unit = jml / nomor
+                    o.AppendLine("   Tanpa d.t.d, jumlah di R/ untuk SEMUA, jadi dibagi No.")
+                    Pecahan(o, "1 " & wadah & " = ", F(jml), F(nomor), " = " & F(unit) & " mg")
+                End If
+                o.AppendLine()
             End If
             o.AppendLine()
 
             Dim sekali As Double
             o.AppendLine("LANGKAH 5 - DOSIS YANG DIMINUM PASIEN")
-            If sirup Then
+            If perTakar Then
+                Dim minum As Double = (New Double() {5, 8, 15})(cbSendok.SelectedIndex)
+                Dim acuan As Double = (New Double() {5, 8, 15})(cTulis.SelectedIndex - 1)
+                Dim banyak As Double = Angka(tPakai, "Sekali minum", False)
+                sekali = banyak * minum / acuan * jml
+                o.AppendLine("   Sekali minum " & F(banyak) & " sendok x " & F(minum) & " ml = " & F(banyak * minum) & " ml")
+                Pecahan(o, "Sekali = ", F(banyak * minum), F(acuan), " x " & F(jml) & " mg = " & F(sekali) & " mg")
+            ElseIf sirup Then
                 Dim isi As Double = Angka(tIsi, "Isi botol", False)
                 Dim vol As Double = isi
                 If cbSatuan.Text = "gram" Then
@@ -309,10 +370,11 @@ Public Class FormDM
                     Pecahan(o, "Volume = ", F(isi), F(bj), " = " & F(vol) & " ml")
                 End If
                 Dim sdk As Double = (New Double() {5, 8, 15})(cbSendok.SelectedIndex)
-                If sdk > vol Then Throw New ApplicationException("Volume sendok melebihi isi botol.")
-                sekali = sdk / vol * unit
-                o.AppendLine("   1 sendok = " & F(sdk) & " ml, isi botol " & F(vol) & " ml")
-                Pecahan(o, "Sekali = ", F(sdk), F(vol), " x " & F(unit) & " mg = " & F(sekali) & " mg")
+                Dim banyak As Double = Angka(tPakai, "Sekali minum", False)
+                If banyak * sdk > vol Then Throw New ApplicationException("Volume sendok melebihi isi botol.")
+                sekali = banyak * sdk / vol * unit
+                o.AppendLine("   Sekali minum " & F(banyak * sdk) & " ml, isi botol " & F(vol) & " ml")
+                Pecahan(o, "Sekali = ", F(banyak * sdk), F(vol), " x " & F(unit) & " mg = " & F(sekali) & " mg")
             Else
                 Dim pakai As Double = Angka(tPakai, "Sekali minum", False)
                 sekali = pakai * unit
@@ -336,7 +398,7 @@ Public Class FormDM
                 o.AppendLine("   >> AMAN, tidak melebihi DM (tidak lebih dari 100%).")
             End If
             o.AppendLine()
-            If cbBentuk.SelectedIndex = 3 OrElse (cbBentuk.SelectedIndex = 2 AndAlso tMinyak.Text.Trim() <> "") Then
+            If (cbBentuk.SelectedIndex = 3 AndAlso tIsi.Text.Trim() <> "") OrElse (cbBentuk.SelectedIndex = 2 AndAlso tMinyak.Text.Trim() <> "") Then
                 o.AppendLine()
                 Korpus(o)
                 o.AppendLine()
@@ -503,6 +565,28 @@ Public Class FormDM
                 siap = False
                 Tampil()
             End If
+        End Using
+    End Sub
+
+    Private Sub BukaLatihan(s As Object, e As EventArgs)
+        Using d As New FormLatihan()
+            d.ShowDialog(Me)
+        End Using
+    End Sub
+
+    Private Sub BukaPK(s As Object, e As EventArgs)
+        Using d As New FormPK()
+            If d.ShowDialog(Me) = DialogResult.OK Then
+                laporan = d.Hasil
+                siap = False
+                Tampil()
+            End If
+        End Using
+    End Sub
+
+    Private Sub BukaSemilog(s As Object, e As EventArgs)
+        Using d As New FormSemilog()
+            d.ShowDialog(Me)
         End Using
     End Sub
 
@@ -1077,6 +1161,7 @@ Public Module Tema
         For Each c As Control In induk.Controls
             If TypeOf c Is Button Then
                 Dim b As Button = DirectCast(c, Button)
+                b.UseMnemonic = False
                 b.FlatStyle = FlatStyle.Flat : b.FlatAppearance.BorderSize = 0
                 b.BackColor = If(b.Text = "HITUNG", Aksen, Utama)
                 b.ForeColor = Color.White : b.Cursor = Cursors.Hand
@@ -1197,6 +1282,578 @@ Public Class HeaderEmo
             titik(i) = New PointF(cx + CSng(Math.Cos(a)) * rad, cy + CSng(Math.Sin(a)) * rad)
         Next
         g.FillPolygon(kuas, titik)
+    End Sub
+End Class
+
+Public Class FormLatihan
+    Inherits Form
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        MyBase.OnLoad(e)
+        Tema.Terapkan(Me)
+    End Sub
+
+    Private cJenis As New ComboBox()
+    Private tResep, tBahas As TextBox
+    Private tabel As New TableLayoutPanel()
+    Private lSkor As New Label()
+    Private acak As New Random()
+    Private isian As New List(Of Control)
+    Private kunci As New List(Of String)
+    Private bahasan As String = ""
+    Private benar, total As Integer
+    Private dinilai As Boolean
+
+    Public Sub New()
+        Text = "Latihan Soal Ilmu Resep"
+        ClientSize = New Size(1100, 680)
+        Font = New Font("Segoe UI", 9.5F)
+        StartPosition = FormStartPosition.CenterParent
+
+        Dim kiri As New Panel()
+        kiri.Dock = DockStyle.Left : kiri.Width = 480 : kiri.Padding = New Padding(10)
+        tResep = New TextBox()
+        tResep.Multiline = True : tResep.ReadOnly = True : tResep.Dock = DockStyle.Top
+        tResep.Height = 230 : tResep.BackColor = Color.White : tResep.Font = New Font("Consolas", 11.5F)
+        tabel.Dock = DockStyle.Fill : tabel.ColumnCount = 2 : tabel.AutoScroll = True
+
+        Dim menu As New FlowLayoutPanel()
+        menu.Dock = DockStyle.Bottom : menu.AutoSize = True
+        cJenis.DropDownStyle = ComboBoxStyle.DropDownList : cJenis.Width = 200
+        cJenis.Items.AddRange(New Object() {"Acak", "Puyer (DM)", "Sirup (DM)", "Emulsi (PGA)", "Suspensi (PGS)"})
+        cJenis.SelectedIndex = 0
+        menu.Controls.Add(cJenis)
+        Tombol(menu, "Soal Baru", AddressOf BuatSoal)
+        Tombol(menu, "Cek Jawaban", AddressOf Periksa)
+        Tombol(menu, "Pembahasan", AddressOf Bahas)
+        lSkor.AutoSize = True : lSkor.Margin = New Padding(6, 10, 3, 3)
+        menu.Controls.Add(lSkor)
+
+        kiri.Controls.Add(tabel)
+        kiri.Controls.Add(tResep)
+        kiri.Controls.Add(menu)
+        tBahas = New TextBox()
+        tBahas.Multiline = True : tBahas.ReadOnly = True : tBahas.Dock = DockStyle.Fill
+        tBahas.ScrollBars = ScrollBars.Both : tBahas.WordWrap = False
+        tBahas.BackColor = Tema.Papan : tBahas.ForeColor = Color.White
+        tBahas.Font = New Font("Consolas", 11.5F)
+        Controls.Add(tBahas)
+        Controls.Add(kiri)
+        BuatSoal(Nothing, Nothing)
+    End Sub
+
+    Private Sub Tombol(wadah As Control, teks As String, aksi As EventHandler)
+        Dim b As New Button()
+        b.Text = teks : b.AutoSize = True : b.Height = 36
+        AddHandler b.Click, aksi
+        wadah.Controls.Add(b)
+    End Sub
+    Private Function F(v As Double) As String
+        Return v.ToString("0.##")
+    End Function
+
+    Private Sub Tanya(soal As String, jawab As String)
+        Dim l As New Label()
+        l.Text = (kunci.Count + 1).ToString() & ". " & soal : l.AutoSize = True
+        l.Margin = New Padding(3, 7, 3, 3)
+        Dim c As Control
+        If jawab = "YA" OrElse jawab = "TIDAK" Then
+            Dim cb As New ComboBox()
+            cb.DropDownStyle = ComboBoxStyle.DropDownList
+            cb.Items.AddRange(New Object() {"YA", "TIDAK"})
+            c = cb
+        Else
+            c = New TextBox()
+        End If
+        c.Width = 120
+        tabel.Controls.Add(l) : tabel.Controls.Add(c)
+        isian.Add(c) : kunci.Add(jawab)
+    End Sub
+
+    Private Sub BuatSoal(s As Object, e As EventArgs)
+        tabel.Controls.Clear() : isian.Clear() : kunci.Clear()
+        tBahas.Text = "Kerjakan dulu di buku, isi jawabanmu, lalu klik Cek Jawaban."
+        dinilai = False
+        Dim jenis As Integer = cJenis.SelectedIndex
+        If jenis = 0 Then jenis = acak.Next(1, 5)
+        Dim nama As String = (New String() {"Budi", "Sari", "Dimas", "Ayu", "Rizky", "Nisa"})(acak.Next(6))
+        Dim o As New StringBuilder()
+        Dim r As New StringBuilder()
+        r.AppendLine("RESEP LATIHAN (fiktif)")
+        r.AppendLine()
+        o.AppendLine("PEMBAHASAN")
+        o.AppendLine()
+        If jenis <= 2 Then
+            SoalDM(jenis = 2, nama, r, o)
+        ElseIf jenis = 3 Then
+            Dim i As Integer = acak.Next(3)
+            Dim minyak As String = (New String() {"Ol. Iecoris Aselli", "Ol. Ricini", "Paraffin. Liq."})(i)
+            Dim rasio As String = (New String() {"1/2", "1/3", "1"})(i)
+            Dim berat As Double = acak.Next(3, 11) * 6
+            Dim pga As Double = berat * (New Double() {0.5, 1.0 / 3.0, 1.0})(i)
+            r.AppendLine("R/ " & minyak & "   " & F(berat) & " g")
+            r.AppendLine("   Gummi Arabic.     q.s")
+            r.AppendLine("   Aqua ad           200 ml")
+            r.AppendLine("   m.f. emulsi")
+            r.AppendLine("   S.t.d.d. C I")
+            Tanya("PGA yang ditimbang (g)", F(pga))
+            Tanya("Air korpus emulsi (ml)", F(pga * 1.5))
+            o.AppendLine("1. PGA = " & rasio & " x berat minyak")
+            o.AppendLine("       = " & rasio & " x " & F(berat) & " = " & F(pga) & " g")
+            o.AppendLine("2. Air korpus = 1,5 x PGA")
+            o.AppendLine("       = 1,5 x " & F(pga) & " = " & F(pga * 1.5) & " ml")
+        Else
+            Dim vol As Double = (New Double() {60, 100, 150, 200})(acak.Next(4))
+            Dim pgs As Double = 0.02 * vol
+            r.AppendLine("R/ Sulfadiazini      " & F(vol * 0.05) & " g")
+            r.AppendLine("   PGS               q.s")
+            r.AppendLine("   Aqua ad           " & F(vol) & " ml")
+            r.AppendLine("   m.f. suspensi")
+            r.AppendLine("   S.t.d.d. cth I")
+            Tanya("PGS yang ditimbang (g)", F(pgs))
+            Tanya("Air korpus (ml)", F(pgs * 7))
+            o.AppendLine("1. Sulfadiazin obat keras, jadi PGS = 2% x volume")
+            o.AppendLine("       = 2% x " & F(vol) & " = " & F(pgs) & " g")
+            o.AppendLine("2. Air korpus = 7 x PGS")
+            o.AppendLine("       = 7 x " & F(pgs) & " = " & F(pgs * 7) & " ml")
+        End If
+        tResep.Text = r.ToString()
+        bahasan = o.ToString()
+    End Sub
+
+    Private Sub SoalDM(sirup As Boolean, nama As String, r As StringBuilder, o As StringBuilder)
+        Dim k As Integer = acak.Next(5)
+        Dim obat As String = (New String() {"Ephedrini HCl", "Aminophyllin.", "Diphenhydram. HCl", "Coffeini", "Papaverini HCl"})(k)
+        Dim dm1 As Double = (New Double() {50, 500, 100, 500, 200})(k)
+        Dim dmH As Double = (New Double() {150, 1500, 250, 1500, 600})(k)
+        Dim umur As Integer = acak.Next(3, 16)
+        Dim kali As Integer = acak.Next(2, 4)
+        Dim faktor As Double = If(umur < 8, umur / (umur + 12), umur / 20)
+        Dim maks1 As Double = faktor * dm1
+        Dim maksH As Double = faktor * dmH
+        Dim dosis, p1, pH As Double
+        Do
+            dosis = Math.Max(1, Math.Round(Math.Min(maks1, maksH / kali) * acak.Next(35, 121) / 100))
+            p1 = dosis / maks1 * 100
+            pH = dosis * kali / maksH * 100
+        Loop While Math.Abs(p1 - 100) < 3 OrElse Math.Abs(pH - 100) < 3
+        Dim signa As String = If(kali = 2, "S.b.d.d. ", "S.t.d.d. ")
+
+        If sirup Then
+            Dim vol As Double = (New Double() {60, 90, 120})(acak.Next(3))
+            Dim sdk As Double = If(acak.Next(2) = 0, 5, 15)
+            Dim perSendok As Boolean = (acak.Next(2) = 0)
+            Dim jml As Double = If(perSendok, dosis, dosis * vol / sdk)
+            r.AppendLine("R/ " & obat & "   " & F(jml) & " mg" & If(perSendok, If(sdk = 5, "/cth", "/C"), ""))
+            r.AppendLine("   Sir. simplex      10 ml")
+            r.AppendLine("   Aqua ad           " & F(vol) & " ml")
+            r.AppendLine("   m.f. potio")
+            r.AppendLine("   " & signa & If(sdk = 5, "cth I", "C I"))
+            If perSendok Then
+                o.AppendLine("Sudah tertulis per sendok, jadi dosis sekali = " & F(dosis) & " mg")
+            Else
+                o.AppendLine("Dosis sekali = (sendok / volume) x jumlah obat")
+                o.AppendLine("   = (" & F(sdk) & " / " & F(vol) & ") x " & F(jml) & " = " & F(dosis) & " mg")
+            End If
+        Else
+            Dim nomor As Integer = (New Integer() {6, 10, 12, 15})(acak.Next(4))
+            Dim dtd As Boolean = (acak.Next(2) = 0)
+            Dim jml As Double = If(dtd, dosis, dosis * nomor)
+            Dim romawi As String = If(nomor = 6, "VI", If(nomor = 10, "X", If(nomor = 12, "XII", "XV")))
+            r.AppendLine("R/ " & obat & "   " & F(jml) & " mg")
+            r.AppendLine("   Sacch. Lactis     q.s")
+            r.AppendLine("   m.f. pulv. " & If(dtd, "d.t.d. ", "") & "No. " & romawi)
+            r.AppendLine("   " & signa & "pulv. I")
+            If dtd Then
+                o.AppendLine("Ada d.t.d, jadi 1 bungkus = " & F(dosis) & " mg (tidak dibagi)")
+            Else
+                o.AppendLine("Tanpa d.t.d, 1 bungkus = " & F(jml) & " / " & nomor.ToString() & " = " & F(dosis) & " mg")
+            End If
+        End If
+        r.AppendLine()
+        r.AppendLine("Pro : An. " & nama & " (" & umur.ToString() & " tahun)")
+        r.AppendLine("DM dewasa: " & F(dm1) & " mg / " & F(dmH) & " mg")
+
+        Dim rumus As String = If(umur < 8, "Young: n/(n+12) = " & umur.ToString() & "/" & (umur + 12).ToString(), "Dilling: n/20 = " & umur.ToString() & "/20")
+        o.AppendLine("Dosis sehari = " & kali.ToString() & " x " & F(dosis) & " = " & F(dosis * kali) & " mg")
+        o.AppendLine()
+        o.AppendLine("Rumus " & rumus)
+        o.AppendLine("DM 1x pasien     = " & F(faktor) & " x " & F(dm1) & " = " & F(maks1) & " mg")
+        o.AppendLine("DM sehari pasien = " & F(faktor) & " x " & F(dmH) & " = " & F(maksH) & " mg")
+        o.AppendLine()
+        o.AppendLine("% 1x     = " & F(dosis) & " / " & F(maks1) & " x 100% = " & F(p1) & "%")
+        o.AppendLine("% sehari = " & F(dosis * kali) & " / " & F(maksH) & " x 100% = " & F(pH) & "%")
+        o.AppendLine()
+        Dim lebih As Boolean = (p1 > 100 OrElse pH > 100)
+        o.AppendLine(If(lebih, "KESIMPULAN: MELEBIHI DM, konfirmasi ke dokter.", "KESIMPULAN: tidak melebihi DM."))
+
+        Tanya("DM 1x pasien (mg)", F(maks1))
+        Tanya("DM sehari pasien (mg)", F(maksH))
+        Tanya("Dosis sekali minum (mg)", F(dosis))
+        Tanya("Dosis sehari (mg)", F(dosis * kali))
+        Tanya("Persentase 1x (%)", F(p1))
+        Tanya("Persentase sehari (%)", F(pH))
+        Tanya("Melebihi DM?", If(lebih, "YA", "TIDAK"))
+    End Sub
+
+    Private Function Angka(teks As String, ByRef v As Double) As Boolean
+        Return Double.TryParse(teks.Replace("%", "").Trim().Replace(",", "."), Globalization.NumberStyles.AllowDecimalPoint, Globalization.CultureInfo.InvariantCulture, v)
+    End Function
+
+    Private Sub Periksa(s As Object, e As EventArgs)
+        Dim betul As Integer = 0
+        For i As Integer = 0 To kunci.Count - 1
+            Dim ok As Boolean = False
+            Dim jwb, kc As Double
+            If TypeOf isian(i) Is ComboBox Then
+                ok = (isian(i).Text = kunci(i))
+            ElseIf Angka(isian(i).Text, jwb) AndAlso Angka(kunci(i), kc) Then
+                ok = Math.Abs(jwb - kc) <= Math.Max(0.05, kc * 0.02)
+            End If
+            isian(i).BackColor = If(ok, Color.FromArgb(187, 247, 208), Color.FromArgb(254, 202, 202))
+            If ok Then betul += 1
+        Next
+        If Not dinilai Then
+            benar += betul : total += kunci.Count : dinilai = True
+            lSkor.Text = "Skor: " & benar.ToString() & " / " & total.ToString()
+        End If
+        tBahas.Text = "Benar " & betul.ToString() & " dari " & kunci.Count.ToString() & "." & Environment.NewLine &
+            "Hijau = benar, merah = coba lagi. Klik Pembahasan untuk caranya."
+    End Sub
+
+    Private Sub Bahas(s As Object, e As EventArgs)
+        dinilai = True
+        tBahas.Text = bahasan
+    End Sub
+End Class
+
+Public Class FormPK
+    Inherits Form
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        MyBase.OnLoad(e)
+        Tema.Terapkan(Me)
+    End Sub
+    Public Hasil As String = ""
+    Private panel As New TableLayoutPanel()
+    Private cSoal As New ComboBox()
+    Private kotak(4) As TextBox
+    Private label(4) As Label
+    Private tData As New TextBox()
+    Private lData As New Label()
+
+    Private isian As String()() = {
+        New String() {"Dosis (mg)", "Vd (L)", "t1/2 (jam)", "Waktu t (jam)"},
+        New String() {"Dosis IV (mg)", "Waktu t1 (jam)", "Kadar C1 (mg/L)", "Waktu t2 (jam)", "Kadar C2 (mg/L)"},
+        New String() {"Dosis IV (mg), opsional"},
+        New String() {"AUC oral", "Dosis oral (mg)", "AUC IV", "Dosis IV (mg)"},
+        New String() {"Dosis (mg)", "F (0 sampai 1)", "Vd (L)", "ka (per jam)", "k (per jam)"},
+        New String() {"Laju infus (mg/jam)", "k (per jam)", "Vd (L)", "Waktu t (jam), opsional"},
+        New String() {"Dosis (mg)", "Vd (L)", "t1/2 (jam)", "Interval (jam)"},
+        New String() {"pKa", "pH"},
+        New String() {"pKa", "pH"}}
+
+    Public Sub New()
+        Text = "Farmakokinetik dan Biofarmasi (1 kompartemen)"
+        ClientSize = New Size(480, 430)
+        Font = New Font("Segoe UI", 9.5F)
+        StartPosition = FormStartPosition.CenterParent
+        panel.Dock = DockStyle.Fill : panel.ColumnCount = 2 : panel.Padding = New Padding(10)
+        Controls.Add(panel)
+        cSoal.DropDownStyle = ComboBoxStyle.DropDownList : cSoal.Width = 440
+        cSoal.Items.AddRange(New Object() {"IV bolus: kadar pada waktu t", "Dari 2 titik kadar: k, t1/2, Vd, Cl", "AUC cara trapesium", "Bioavailabilitas absolut (F)", "Oral: tmax dan Cmax", "Infus: Css dan dosis muatan", "Dosis berulang IV bolus (steady state)", "Ionisasi asam lemah", "Ionisasi basa lemah"})
+        panel.Controls.Add(cSoal) : panel.SetColumnSpan(cSoal, 2)
+        For i As Integer = 0 To 4
+            label(i) = New Label() : label(i).AutoSize = True : label(i).Margin = New Padding(3, 7, 3, 3)
+            kotak(i) = New TextBox() : kotak(i).Width = 200
+            panel.Controls.Add(label(i)) : panel.Controls.Add(kotak(i))
+        Next
+        lData.Text = "Data: waktu; kadar" & Environment.NewLine & "(1 baris per titik)" : lData.AutoSize = True
+        tData.Multiline = True : tData.Width = 200 : tData.Height = 120 : tData.ScrollBars = ScrollBars.Vertical
+        panel.Controls.Add(lData) : panel.Controls.Add(tData)
+        Dim b As New Button()
+        b.Text = "HITUNG" : b.Width = 440 : b.Height = 36
+        AddHandler b.Click, AddressOf Hitung
+        panel.Controls.Add(b) : panel.SetColumnSpan(b, 2)
+        AddHandler cSoal.SelectedIndexChanged, AddressOf Ganti
+        cSoal.SelectedIndex = 0
+    End Sub
+
+    Private Sub Ganti(s As Object, e As EventArgs)
+        Dim nama As String() = isian(cSoal.SelectedIndex)
+        For i As Integer = 0 To 4
+            Dim ada As Boolean = (i < nama.Length)
+            label(i).Visible = ada : kotak(i).Visible = ada : kotak(i).Text = ""
+            If ada Then label(i).Text = nama(i)
+        Next
+        lData.Visible = (cSoal.SelectedIndex = 2) : tData.Visible = lData.Visible
+    End Sub
+
+    Private Function Num(teks As String, nama As String) As Double
+        Dim v As Double
+        If Not Double.TryParse(teks.Trim().Replace(",", "."), Globalization.NumberStyles.AllowDecimalPoint, Globalization.CultureInfo.InvariantCulture, v) Then
+            Throw New ApplicationException(nama & " harus berupa angka.")
+        End If
+        If v = 0 AndAlso Not (nama.StartsWith("Waktu") OrElse nama = "Kadar") Then Throw New ApplicationException(nama & " tidak boleh 0.")
+        Return v
+    End Function
+    Private Function F(v As Double) As String
+        Return v.ToString("0.####")
+    End Function
+
+    Private Sub Hitung(s As Object, e As EventArgs)
+        Try
+            Dim m As Integer = cSoal.SelectedIndex
+            Dim x(4) As Double
+            For i As Integer = 0 To isian(m).Length - 1
+                If kotak(i).Text.Trim() = "" AndAlso isian(m)(i).EndsWith("opsional") Then Continue For
+                x(i) = Num(kotak(i).Text, isian(m)(i))
+            Next
+            Dim o As New StringBuilder()
+            o.AppendLine("== " & cSoal.Text.ToUpper() & " ==")
+            o.AppendLine("DIKETAHUI")
+            For i As Integer = 0 To isian(m).Length - 1
+                If kotak(i).Text <> "" Then o.AppendLine("   " & isian(m)(i) & " = " & kotak(i).Text)
+            Next
+            o.AppendLine()
+            o.AppendLine("JAWAB")
+            Select Case m
+                Case 0
+                    Dim k As Double = 0.693 / x(2)
+                    Dim c0 As Double = x(0) / x(1)
+                    o.AppendLine("1. k  = 0,693 / t1/2 = " & F(k) & " per jam")
+                    o.AppendLine("2. C0 = Dosis / Vd = " & F(c0) & " mg/L")
+                    o.AppendLine("3. Ct = C0 x e^(-k.t) = " & F(c0 * Math.Exp(-k * x(3))) & " mg/L")
+                    o.AppendLine("4. Cl = k x Vd = " & F(k * x(1)) & " L/jam")
+                Case 1
+                    If x(3) <= x(1) OrElse x(4) <= 0 OrElse x(4) >= x(2) Then Throw New ApplicationException("Syarat: t2 > t1 dan C2 di antara 0 dan C1.")
+                    Dim k As Double = Math.Log(x(2) / x(4)) / (x(3) - x(1))
+                    Dim c0 As Double = x(2) * Math.Exp(k * x(1))
+                    o.AppendLine("1. k    = ln(C1/C2) / (t2-t1) = " & F(k) & " per jam")
+                    o.AppendLine("2. t1/2 = 0,693 / k = " & F(0.693 / k) & " jam")
+                    o.AppendLine("3. C0   = C1 x e^(k.t1) = " & F(c0) & " mg/L")
+                    o.AppendLine("4. Vd   = Dosis / C0 = " & F(x(0) / c0) & " L")
+                    o.AppendLine("5. Cl   = k x Vd = " & F(k * x(0) / c0) & " L/jam")
+                Case 2
+                    Dim t0, c0, auc As Double
+                    Dim n As Integer = 0
+                    For Each brs As String In tData.Lines
+                        If brs.Trim() = "" Then Continue For
+                        Dim d() As String = brs.Split(";"c)
+                        If d.Length <> 2 Then Throw New ApplicationException("Format data: waktu; kadar")
+                        Dim t As Double = Num(d(0), "Waktu")
+                        Dim c As Double = Num(d(1), "Kadar")
+                        If n > 0 Then
+                            If t <= t0 Then Throw New ApplicationException("Waktu harus berurutan naik.")
+                            Dim luas As Double = (c0 + c) / 2 * (t - t0)
+                            auc += luas
+                            o.AppendLine("   (" & F(c0) & " + " & F(c) & ")/2 x (" & F(t) & " - " & F(t0) & ") = " & F(luas))
+                        End If
+                        t0 = t : c0 = c : n += 1
+                    Next
+                    If n < 2 Then Throw New ApplicationException("Isi minimal 2 titik.")
+                    o.AppendLine("AUC sampai titik terakhir = " & F(auc) & " mg.jam/L")
+                    o.AppendLine("(belum termasuk ekstrapolasi Clast/k)")
+                    If x(0) > 0 AndAlso auc > 0 Then o.AppendLine("Perkiraan Cl = Dosis / AUC = " & F(x(0) / auc) & " L/jam")
+                Case 3
+                    Dim fa As Double = (x(0) / x(1)) / (x(2) / x(3))
+                    o.AppendLine("F = (AUC oral / Dosis oral) / (AUC IV / Dosis IV)")
+                    o.AppendLine("  = " & F(fa) & " = " & F(fa * 100) & "%")
+                Case 4
+                    If x(1) > 1 OrElse x(3) = x(4) Then Throw New ApplicationException("F maksimal 1, dan ka tidak boleh sama dengan k.")
+                    Dim tm As Double = Math.Log(x(3) / x(4)) / (x(3) - x(4))
+                    Dim cm As Double = x(1) * x(0) * x(3) / (x(2) * (x(3) - x(4))) * (Math.Exp(-x(4) * tm) - Math.Exp(-x(3) * tm))
+                    o.AppendLine("1. tmax = ln(ka/k) / (ka-k) = " & F(tm) & " jam")
+                    o.AppendLine("2. Cmax = F.D.ka / (Vd(ka-k)) x (e^-k.tmax - e^-ka.tmax)")
+                    o.AppendLine("        = " & F(cm) & " mg/L")
+                Case 5
+                    Dim css As Double = x(0) / (x(1) * x(2))
+                    o.AppendLine("1. Css = R / (k x Vd) = " & F(css) & " mg/L")
+                    o.AppendLine("2. Dosis muatan = Css x Vd = " & F(css * x(2)) & " mg")
+                    If x(3) > 0 Then o.AppendLine("3. Ct (tanpa muatan) = Css(1 - e^-k.t) = " & F(css * (1 - Math.Exp(-x(1) * x(3)))) & " mg/L")
+                Case 6
+                    Dim k As Double = 0.693 / x(2)
+                    Dim akum As Double = 1 / (1 - Math.Exp(-k * x(3)))
+                    Dim cmax As Double = x(0) / x(1) * akum
+                    o.AppendLine("1. k = 0,693 / t1/2 = " & F(k) & " per jam")
+                    o.AppendLine("2. Faktor akumulasi R = 1 / (1 - e^-k.tau) = " & F(akum))
+                    o.AppendLine("3. Cmax ss = (D/Vd) x R = " & F(cmax) & " mg/L")
+                    o.AppendLine("4. Cmin ss = Cmax ss x e^-k.tau = " & F(cmax * Math.Exp(-k * x(3))) & " mg/L")
+                    o.AppendLine("5. Cav ss  = D / (Vd.k.tau) = " & F(x(0) / (x(1) * k * x(3))) & " mg/L")
+                Case Else
+                    Dim pangkat As Double = If(m = 7, x(0) - x(1), x(1) - x(0))
+                    Dim ion As Double = 100 / (1 + Math.Pow(10, pangkat))
+                    o.AppendLine("% ion = 100 / (1 + 10^(" & If(m = 7, "pKa - pH", "pH - pKa") & "))")
+                    o.AppendLine("      = " & F(ion) & "%")
+                    o.AppendLine("% tak terion = " & F(100 - ion) & "% (bentuk yang mudah menembus membran)")
+            End Select
+            Hasil = o.ToString()
+            DialogResult = DialogResult.OK
+        Catch ex As ApplicationException
+            MessageBox.Show(ex.Message, "Periksa input")
+        End Try
+    End Sub
+End Class
+
+Public Class GrafikSemilog
+    Inherits Panel
+    Public T As New List(Of Double)
+    Public C As New List(Of Double)
+    Public A, B As Double
+
+    Public Sub New()
+        BackColor = Color.White : DoubleBuffered = True : ResizeRedraw = True
+    End Sub
+
+    Protected Overrides Sub OnPaint(e As PaintEventArgs)
+        MyBase.OnPaint(e)
+        If T.Count < 2 Then Return
+        Dim g As Graphics = e.Graphics
+        g.SmoothingMode = SmoothingMode.AntiAlias
+        Dim xMax As Double = 0, lo As Double = Double.MaxValue, hi As Double = Double.MinValue
+        For i As Integer = 0 To T.Count - 1
+            xMax = Math.Max(xMax, T(i))
+            lo = Math.Min(lo, Math.Log10(C(i)))
+            hi = Math.Max(hi, Math.Log10(C(i)))
+        Next
+        xMax *= 1.05
+        lo = Math.Floor(Math.Min(lo, A + B * xMax))
+        hi = Math.Ceiling(Math.Max(hi, A))
+        If hi <= lo Then hi = lo + 1
+        Dim w As Double = Width - 80, h As Double = Height - 70
+        Dim px As Func(Of Double, Single) = Function(v) CSng(60 + v / xMax * w)
+        Dim py As Func(Of Double, Single) = Function(v) CSng(20 + (hi - v) / (hi - lo) * h)
+
+        For dek As Integer = CInt(lo) To CInt(hi)
+            For Each m As Integer In New Integer() {1, 2, 5}
+                Dim y As Double = dek + Math.Log10(m)
+                If y > hi Then Continue For
+                g.DrawLine(Pens.Gainsboro, px(0), py(y), px(xMax), py(y))
+                g.DrawString((m * Math.Pow(10, dek)).ToString("0.####"), Font, Brushes.Black, 8, py(y) - 8)
+            Next
+        Next
+        For i As Integer = 0 To 5
+            Dim v As Double = xMax * i / 5
+            g.DrawLine(Pens.Gainsboro, px(v), py(hi), px(v), py(lo))
+            g.DrawString(v.ToString("0.#"), Font, Brushes.Black, px(v) - 8, py(lo) + 4)
+        Next
+        g.DrawRectangle(Pens.Black, px(0), py(hi), CSng(w), CSng(h))
+        Using pena As New Pen(Tema.Utama, 2.5F)
+            g.DrawLine(pena, px(0), py(A), px(xMax), py(A + B * xMax))
+        End Using
+        For i As Integer = 0 To T.Count - 1
+            g.FillEllipse(Brushes.DeepPink, px(T(i)) - 5, py(Math.Log10(C(i))) - 5, 10, 10)
+        Next
+        g.DrawString("Kadar (skala log)  vs  waktu (jam)", Font, Brushes.Black, 60, Height - 24)
+    End Sub
+End Class
+
+Public Class FormSemilog
+    Inherits Form
+    Protected Overrides Sub OnLoad(e As EventArgs)
+        MyBase.OnLoad(e)
+        Tema.Terapkan(Me)
+    End Sub
+    Private tData, tDosis, tHasil As TextBox
+    Private grafik As New GrafikSemilog()
+
+    Public Sub New()
+        Text = "Regresi semilog"
+        ClientSize = New Size(1050, 620)
+        Font = New Font("Segoe UI", 9.5F)
+        StartPosition = FormStartPosition.CenterParent
+        Dim kiri As New Panel()
+        kiri.Dock = DockStyle.Left : kiri.Width = 430 : kiri.Padding = New Padding(10)
+        tData = New TextBox()
+        tData.Multiline = True : tData.Height = 120 : tData.Dock = DockStyle.Top : tData.ScrollBars = ScrollBars.Vertical
+        tData.Text = "1; 8" & Environment.NewLine & "3; 5,66" & Environment.NewLine & "5; 4"
+        tDosis = New TextBox() : tDosis.Dock = DockStyle.Top
+        Dim b As New Button()
+        b.Text = "HITUNG" : b.Dock = DockStyle.Top : b.Height = 40
+        AddHandler b.Click, AddressOf Hitung
+        tHasil = New TextBox()
+        tHasil.Multiline = True : tHasil.ReadOnly = True : tHasil.Dock = DockStyle.Fill
+        tHasil.ScrollBars = ScrollBars.Both : tHasil.WordWrap = False
+        tHasil.Font = New Font("Consolas", 10.5F)
+        tHasil.BackColor = Tema.Papan : tHasil.ForeColor = Color.White
+        kiri.Controls.Add(tHasil)
+        kiri.Controls.Add(b)
+        kiri.Controls.Add(tDosis)
+        kiri.Controls.Add(Judul("Dosis IV (mg), opsional"))
+        kiri.Controls.Add(tData)
+        kiri.Controls.Add(Judul("Data: waktu (jam); kadar (mg/L)"))
+        grafik.Dock = DockStyle.Fill
+        Controls.Add(grafik)
+        Controls.Add(kiri)
+    End Sub
+    Private Function Judul(teks As String) As Label
+        Dim l As New Label()
+        l.Text = teks : l.Dock = DockStyle.Top : l.Height = 22
+        Return l
+    End Function
+    Private Function Num(teks As String) As Double
+        Dim v As Double
+        If Not Double.TryParse(teks.Trim().Replace(",", "."), Globalization.NumberStyles.AllowDecimalPoint, Globalization.CultureInfo.InvariantCulture, v) Then
+            Throw New ApplicationException("Ada angka yang tidak valid: " & teks)
+        End If
+        Return v
+    End Function
+    Private Function F(v As Double) As String
+        Return v.ToString("0.####")
+    End Function
+
+    Private Sub Hitung(s As Object, e As EventArgs)
+        Try
+            Dim waktu As New List(Of Double)
+            Dim kadar As New List(Of Double)
+            Dim sx, sy, sxy, sxx, syy As Double
+            Dim o As New StringBuilder()
+            o.AppendLine("LANGKAH 1 - ubah kadar ke log")
+            o.AppendLine("       t        C    log C")
+            For Each brs As String In tData.Lines
+                If brs.Trim() = "" Then Continue For
+                Dim d() As String = brs.Split(";"c)
+                If d.Length <> 2 Then Throw New ApplicationException("Format data: waktu; kadar")
+                Dim x As Double = Num(d(0))
+                Dim k0 As Double = Num(d(1))
+                If k0 <= 0 Then Throw New ApplicationException("Kadar harus lebih dari 0.")
+                Dim y As Double = Math.Log10(k0)
+                waktu.Add(x) : kadar.Add(k0)
+                sx += x : sy += y : sxy += x * y : sxx += x * x : syy += y * y
+                o.AppendLine(String.Format("{0,8} {1,8} {2,8}", F(x), F(k0), F(y)))
+            Next
+            Dim n As Integer = waktu.Count
+            Dim penyebut As Double = n * sxx - sx * sx
+            If n < 2 OrElse penyebut <= 0.000000001 Then Throw New ApplicationException("Isi minimal 2 titik dengan waktu berbeda.")
+            Dim b As Double = (n * sxy - sx * sy) / penyebut
+            If b >= 0 Then Throw New ApplicationException("Kadar harus cenderung turun (fase eliminasi).")
+            Dim a As Double = (sy - b * sx) / n
+            Dim k As Double = -2.303 * b
+            Dim r2 As Double = Math.Pow(n * sxy - sx * sy, 2) / (penyebut * (n * syy - sy * sy))
+            Dim c0 As Double = Math.Pow(10, a)
+
+            o.AppendLine()
+            o.AppendLine("LANGKAH 2 - jumlahkan (n = " & n.ToString() & ")")
+            o.AppendLine("   Sx = " & F(sx) & "   Sy = " & F(sy))
+            o.AppendLine("   Sxy = " & F(sxy) & "  Sxx = " & F(sxx))
+            o.AppendLine("LANGKAH 3 - gradien")
+            o.AppendLine("   b = (n.Sxy - Sx.Sy) / (n.Sxx - Sx^2)")
+            o.AppendLine("     = " & F(b))
+            o.AppendLine("   a = (Sy - b.Sx) / n = " & F(a))
+            o.AppendLine("   r^2 = " & F(r2))
+            o.AppendLine("LANGKAH 4 - parameter")
+            o.AppendLine("   k    = -2,303 x b = " & F(k) & " per jam")
+            o.AppendLine("   t1/2 = 0,693 / k = " & F(0.693 / k) & " jam")
+            o.AppendLine("   C0   = antilog a = " & F(c0) & " mg/L")
+            If tDosis.Text.Trim() <> "" Then
+                Dim vd As Double = Num(tDosis.Text) / c0
+                o.AppendLine("   Vd   = Dosis / C0 = " & F(vd) & " L")
+                o.AppendLine("   Cl   = k x Vd = " & F(k * vd) & " L/jam")
+            End If
+            tHasil.Text = o.ToString()
+            grafik.T = waktu : grafik.C = kadar : grafik.A = a : grafik.B = b
+            grafik.Invalidate()
+        Catch ex As ApplicationException
+            MessageBox.Show(ex.Message, "Periksa input")
+        End Try
     End Sub
 End Class
 
