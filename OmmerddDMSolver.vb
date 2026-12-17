@@ -20,7 +20,8 @@ Public Class FormDM
     Private cbBentuk, cbObat, cbSendok, cbSatuan, cbRumus As ComboBox
     Private cbBahan As ComboBox
     Private tMinyak, tPlus, tFaktor, tAir As TextBox
-    Private tSir, tDm1, tDmH, tJml, tNo, tKali, tPakai, tIsi, tBJ, tThn, tBln, tBB, tOut As TextBox
+    Private tSir, tDm1, tDmH, tJml, tNo, tKali, tPakai, tIsi, tBJ, tThn, tBln, tBB As TextBox
+    Private tOut As RichTextBox
     Private chkDtd As New CheckBox()
     Private data As New Dictionary(Of String, String())
     Private gab1, gabH, p1, pH As Double
@@ -85,8 +86,8 @@ Public Class FormDM
         TombolMenu("Simpan laporan", AddressOf Simpan)
         tPakai.Text = "1" : tBJ.Text = "1" : tBln.Text = "0"
 
-        tOut = New TextBox()
-        tOut.Multiline = True : tOut.ReadOnly = True : tOut.ScrollBars = ScrollBars.Both
+        tOut = New RichTextBox()
+        tOut.ReadOnly = True : tOut.ScrollBars = RichTextBoxScrollBars.Both
         tOut.WordWrap = False : tOut.Dock = DockStyle.Fill
         tOut.Font = New Font("Consolas", 12.0F)
         tOut.BackColor = Tema.Papan : tOut.ForeColor = Color.FromArgb(236, 253, 245)
@@ -592,7 +593,7 @@ Public Class FormDM
 
     Private Sub Tulis(s As Object, e As EventArgs) Handles tmr.Tick
         If idx < antre.Length Then
-            tOut.AppendText(antre(idx) & Environment.NewLine)
+            Tema.TulisRumus(tOut, antre(idx) & Environment.NewLine)
             idx += 1
         Else
             tmr.Stop()
@@ -600,18 +601,14 @@ Public Class FormDM
     End Sub
     Private Sub Selesai(s As Object, e As EventArgs)
         tmr.Stop()
-        tOut.Text = laporan
+        Tema.SetRumus(tOut, laporan)
     End Sub
 
     Private Function Tengah(teks As String, w As Integer) As String
         Return New String(" "c, (w - teks.Length) \ 2) & teks
     End Function
     Private Sub Pecahan(o As StringBuilder, kiri As String, atas As String, bawah As String, kanan As String)
-        Dim w As Integer = Math.Max(atas.Length, bawah.Length) + 2
-        Dim geser As String = New String(" "c, kiri.Length)
-        o.AppendLine("   " & geser & Tengah(atas, w))
-        o.AppendLine("   " & kiri & New String("-"c, w) & kanan)
-        o.AppendLine("   " & geser & Tengah(bawah, w))
+        Tema.Pecahan(o, kiri, atas, bawah, kanan)
     End Sub
     Private Function Persen(o As StringBuilder, label As String, dosis As Double, maks As Double) As Double
         Dim p As Double = dosis / maks * 100
@@ -639,7 +636,7 @@ Public Class FormDM
         Using d As New SaveFileDialog()
             d.Filter = "Teks (*.txt)|*.txt"
             d.FileName = "Laporan_Ommerdd.txt"
-            If d.ShowDialog() = DialogResult.OK Then File.WriteAllText(d.FileName, laporan, Encoding.UTF8)
+            If d.ShowDialog() = DialogResult.OK Then File.WriteAllText(d.FileName, Tema.TeksPolos(laporan), Encoding.UTF8)
         End Using
     End Sub
 End Class
@@ -1154,8 +1151,72 @@ Public Module Tema
     Public ReadOnly Papan As Color = Color.FromArgb(19, 56, 52)
 
     Public Sub Terapkan(f As Form)
+        Try
+            f.Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath)
+        Catch
+        End Try
         f.BackColor = Latar
         Gaya(f)
+    End Sub
+    Public Sub SetRumus(rtb As RichTextBox, teks As String)
+        rtb.Clear()
+        TulisRumus(rtb, teks)
+    End Sub
+    Public Sub TulisRumus(rtb As RichTextBox, teks As String)
+        Dim fNormal As Font = rtb.Font
+        Dim fKecil As New Font(fNormal.FontFamily, Math.Max(7.0F, fNormal.Size * 0.72F), fNormal.Style)
+        Dim naik As Integer = Math.Max(3, CInt(Math.Round(fNormal.Size * 0.42)))
+        Dim turun As Integer = -Math.Max(2, CInt(Math.Round(fNormal.Size * 0.25)))
+        Dim i As Integer = 0
+        While i < teks.Length
+            Dim pSup As Integer = teks.IndexOf("^{", i)
+            Dim pSub As Integer = teks.IndexOf("_{", i)
+            Dim p As Integer = -1
+            Dim mode As Integer = 0
+            If pSup >= 0 AndAlso (pSub < 0 OrElse pSup < pSub) Then
+                p = pSup : mode = 1
+            ElseIf pSub >= 0 Then
+                p = pSub : mode = -1
+            End If
+            If p < 0 Then
+                TambahSegmen(rtb, teks.Substring(i), fNormal, 0)
+                Exit While
+            End If
+            If p > i Then TambahSegmen(rtb, teks.Substring(i, p - i), fNormal, 0)
+            Dim tutup As Integer = teks.IndexOf("}"c, p + 2)
+            If tutup < 0 Then
+                TambahSegmen(rtb, teks.Substring(p), fNormal, 0)
+                Exit While
+            End If
+            Dim isi As String = teks.Substring(p + 2, tutup - (p + 2))
+            TambahSegmen(rtb, isi, fKecil, If(mode = 1, naik, turun))
+            i = tutup + 1
+        End While
+        rtb.SelectionCharOffset = 0
+        rtb.SelectionFont = fNormal
+        fKecil.Dispose()
+    End Sub
+    Private Sub TambahSegmen(rtb As RichTextBox, teks As String, f As Font, offset As Integer)
+        rtb.SelectionStart = rtb.TextLength
+        rtb.SelectionLength = 0
+        rtb.SelectionCharOffset = offset
+        rtb.SelectionFont = f
+        rtb.AppendText(teks)
+    End Sub
+    Public Function TeksPolos(teks As String) As String
+        Return teks.Replace("^{", "^(").Replace("_{", "_(").Replace("}", ")")
+    End Function
+    Private Function LebarTampil(teks As String) As Integer
+        Return teks.Replace("^{", "").Replace("_{", "").Replace("}", "").Length
+    End Function
+    Public Sub Pecahan(o As StringBuilder, kiri As String, atas As String, bawah As String, kanan As String)
+        Dim w As Integer = Math.Max(LebarTampil(atas), LebarTampil(bawah)) + 2
+        Dim geser As String = New String(" "c, LebarTampil(kiri))
+        Dim padAtas As Integer = Math.Max(0, (w - LebarTampil(atas)) \ 2)
+        Dim padBawah As Integer = Math.Max(0, (w - LebarTampil(bawah)) \ 2)
+        o.AppendLine("   " & geser & New String(" "c, padAtas) & atas)
+        o.AppendLine("   " & kiri & New String(ChrW(&H2500), w) & kanan)
+        o.AppendLine("   " & geser & New String(" "c, padBawah) & bawah)
     End Sub
     Private Sub Gaya(induk As Control)
         For Each c As Control In induk.Controls
@@ -1619,19 +1680,19 @@ Public Class FormPK
                 Case 0
                     Dim k As Double = 0.693 / x(2)
                     Dim c0 As Double = x(0) / x(1)
-                    o.AppendLine("1. k  = 0,693 / t1/2 = " & F(k) & " per jam")
-                    o.AppendLine("2. C0 = Dosis / Vd = " & F(c0) & " mg/L")
-                    o.AppendLine("3. Ct = C0 x e^(-k.t) = " & F(c0 * Math.Exp(-k * x(3))) & " mg/L")
-                    o.AppendLine("4. Cl = k x Vd = " & F(k * x(1)) & " L/jam")
+                    Tema.Pecahan(o, "1. k = ", "0,693", "t_{1/2}", " = " & F(k) & " per jam")
+                    Tema.Pecahan(o, "2. C_{0} = ", "Dosis", "V_{d}", " = " & F(c0) & " mg/L")
+                    o.AppendLine("   3. C_{t} = C_{0} " & ChrW(&HD7) & " e^{" & ChrW(&H2212) & "k" & ChrW(&HB7) & "t} = " & F(c0 * Math.Exp(-k * x(3))) & " mg/L")
+                    o.AppendLine("   4. Cl = k " & ChrW(&HD7) & " V_{d} = " & F(k * x(1)) & " L/jam")
                 Case 1
                     If x(3) <= x(1) OrElse x(4) <= 0 OrElse x(4) >= x(2) Then Throw New ApplicationException("Syarat: t2 > t1 dan C2 di antara 0 dan C1.")
                     Dim k As Double = Math.Log(x(2) / x(4)) / (x(3) - x(1))
                     Dim c0 As Double = x(2) * Math.Exp(k * x(1))
-                    o.AppendLine("1. k    = ln(C1/C2) / (t2-t1) = " & F(k) & " per jam")
-                    o.AppendLine("2. t1/2 = 0,693 / k = " & F(0.693 / k) & " jam")
-                    o.AppendLine("3. C0   = C1 x e^(k.t1) = " & F(c0) & " mg/L")
-                    o.AppendLine("4. Vd   = Dosis / C0 = " & F(x(0) / c0) & " L")
-                    o.AppendLine("5. Cl   = k x Vd = " & F(k * x(0) / c0) & " L/jam")
+                    Tema.Pecahan(o, "1. k = ", "ln(C_{1}) " & ChrW(&H2212) & " ln(C_{2})", "t_{2} " & ChrW(&H2212) & " t_{1}", " = " & F(k) & " per jam")
+                    Tema.Pecahan(o, "2. t_{1/2} = ", "0,693", "k", " = " & F(0.693 / k) & " jam")
+                    o.AppendLine("   3. C_{0} = C_{1} " & ChrW(&HD7) & " e^{k" & ChrW(&HB7) & "t_{1}} = " & F(c0) & " mg/L")
+                    Tema.Pecahan(o, "4. V_{d} = ", "Dosis", "C_{0}", " = " & F(x(0) / c0) & " L")
+                    o.AppendLine("   5. Cl = k " & ChrW(&HD7) & " V_{d} = " & F(k * x(0) / c0) & " L/jam")
                 Case 2
                     Dim t0, c0, auc As Double
                     Dim n As Integer = 0
@@ -1652,38 +1713,35 @@ Public Class FormPK
                     If n < 2 Then Throw New ApplicationException("Isi minimal 2 titik.")
                     o.AppendLine("AUC sampai titik terakhir = " & F(auc) & " mg.jam/L")
                     o.AppendLine("(belum termasuk ekstrapolasi Clast/k)")
-                    If x(0) > 0 AndAlso auc > 0 Then o.AppendLine("Perkiraan Cl = Dosis / AUC = " & F(x(0) / auc) & " L/jam")
+                    If x(0) > 0 AndAlso auc > 0 Then Tema.Pecahan(o, "Cl = ", "Dosis", "AUC", " = " & F(x(0) / auc) & " L/jam")
                 Case 3
                     Dim fa As Double = (x(0) / x(1)) / (x(2) / x(3))
-                    o.AppendLine("F = (AUC oral / Dosis oral) / (AUC IV / Dosis IV)")
-                    o.AppendLine("  = " & F(fa) & " = " & F(fa * 100) & "%")
+                    Tema.Pecahan(o, "F = ", "AUC_{oral} " & ChrW(&HD7) & " Dosis_{IV}", "AUC_{IV} " & ChrW(&HD7) & " Dosis_{oral}", " = " & F(fa) & " = " & F(fa * 100) & "%")
                 Case 4
                     If x(1) > 1 OrElse x(3) = x(4) Then Throw New ApplicationException("F maksimal 1, dan ka tidak boleh sama dengan k.")
                     Dim tm As Double = Math.Log(x(3) / x(4)) / (x(3) - x(4))
                     Dim cm As Double = x(1) * x(0) * x(3) / (x(2) * (x(3) - x(4))) * (Math.Exp(-x(4) * tm) - Math.Exp(-x(3) * tm))
-                    o.AppendLine("1. tmax = ln(ka/k) / (ka-k) = " & F(tm) & " jam")
-                    o.AppendLine("2. Cmax = F.D.ka / (Vd(ka-k)) x (e^-k.tmax - e^-ka.tmax)")
-                    o.AppendLine("        = " & F(cm) & " mg/L")
+                    Tema.Pecahan(o, "1. t_{max} = ", "ln(k_{a}) " & ChrW(&H2212) & " ln(k)", "k_{a} " & ChrW(&H2212) & " k", " = " & F(tm) & " jam")
+                    Tema.Pecahan(o, "2. C_{max} = ", "F" & ChrW(&HB7) & "D" & ChrW(&HB7) & "k_{a}", "V_{d}(k_{a} " & ChrW(&H2212) & " k)", " " & ChrW(&HD7) & " (e^{" & ChrW(&H2212) & "k" & ChrW(&HB7) & "t_{max}} " & ChrW(&H2212) & " e^{" & ChrW(&H2212) & "k_{a}" & ChrW(&HB7) & "t_{max}}) = " & F(cm) & " mg/L")
                 Case 5
                     Dim css As Double = x(0) / (x(1) * x(2))
-                    o.AppendLine("1. Css = R / (k x Vd) = " & F(css) & " mg/L")
-                    o.AppendLine("2. Dosis muatan = Css x Vd = " & F(css * x(2)) & " mg")
-                    If x(3) > 0 Then o.AppendLine("3. Ct (tanpa muatan) = Css(1 - e^-k.t) = " & F(css * (1 - Math.Exp(-x(1) * x(3)))) & " mg/L")
+                    Tema.Pecahan(o, "1. C_{ss} = ", "R", "k " & ChrW(&HD7) & " V_{d}", " = " & F(css) & " mg/L")
+                    o.AppendLine("   2. Dosis muatan = C_{ss} " & ChrW(&HD7) & " V_{d} = " & F(css * x(2)) & " mg")
+                    If x(3) > 0 Then o.AppendLine("   3. C_{t} (tanpa muatan) = C_{ss}(1 " & ChrW(&H2212) & " e^{" & ChrW(&H2212) & "k" & ChrW(&HB7) & "t}) = " & F(css * (1 - Math.Exp(-x(1) * x(3)))) & " mg/L")
                 Case 6
                     Dim k As Double = 0.693 / x(2)
                     Dim akum As Double = 1 / (1 - Math.Exp(-k * x(3)))
                     Dim cmax As Double = x(0) / x(1) * akum
-                    o.AppendLine("1. k = 0,693 / t1/2 = " & F(k) & " per jam")
-                    o.AppendLine("2. Faktor akumulasi R = 1 / (1 - e^-k.tau) = " & F(akum))
-                    o.AppendLine("3. Cmax ss = (D/Vd) x R = " & F(cmax) & " mg/L")
-                    o.AppendLine("4. Cmin ss = Cmax ss x e^-k.tau = " & F(cmax * Math.Exp(-k * x(3))) & " mg/L")
-                    o.AppendLine("5. Cav ss  = D / (Vd.k.tau) = " & F(x(0) / (x(1) * k * x(3))) & " mg/L")
+                    Tema.Pecahan(o, "1. k = ", "0,693", "t_{1/2}", " = " & F(k) & " per jam")
+                    Tema.Pecahan(o, "2. R = ", "1", "1 " & ChrW(&H2212) & " e^{" & ChrW(&H2212) & "k" & ChrW(&HB7) & ChrW(&H3C4) & "}", " = " & F(akum) & "  (faktor akumulasi)")
+                    Tema.Pecahan(o, "3. C_{max,ss} = ", "D", "V_{d}", " " & ChrW(&HD7) & " R = " & F(cmax) & " mg/L")
+                    o.AppendLine("   4. C_{min,ss} = C_{max,ss} " & ChrW(&HD7) & " e^{" & ChrW(&H2212) & "k" & ChrW(&HB7) & ChrW(&H3C4) & "} = " & F(cmax * Math.Exp(-k * x(3))) & " mg/L")
+                    Tema.Pecahan(o, "5. C_{av,ss}  = ", "D", "V_{d}" & ChrW(&HB7) & "k" & ChrW(&HB7) & ChrW(&H3C4), " = " & F(x(0) / (x(1) * k * x(3))) & " mg/L")
                 Case Else
                     Dim pangkat As Double = If(m = 7, x(0) - x(1), x(1) - x(0))
                     Dim ion As Double = 100 / (1 + Math.Pow(10, pangkat))
-                    o.AppendLine("% ion = 100 / (1 + 10^(" & If(m = 7, "pKa - pH", "pH - pKa") & "))")
-                    o.AppendLine("      = " & F(ion) & "%")
-                    o.AppendLine("% tak terion = " & F(100 - ion) & "% (bentuk yang mudah menembus membran)")
+                    Tema.Pecahan(o, "% ion = ", "100", "1 + 10^{" & If(m = 7, "pK_{a} " & ChrW(&H2212) & " pH", "pH " & ChrW(&H2212) & " pK_{a}") & "}", " = " & F(ion) & "%")
+                    o.AppendLine("   % tak terion = " & F(100 - ion) & "% (bentuk yang mudah menembus membran)")
             End Select
             Hasil = o.ToString()
             DialogResult = DialogResult.OK
@@ -1752,7 +1810,8 @@ Public Class FormSemilog
         MyBase.OnLoad(e)
         Tema.Terapkan(Me)
     End Sub
-    Private tData, tDosis, tHasil As TextBox
+    Private tData, tDosis As TextBox
+    Private tHasil As RichTextBox
     Private grafik As New GrafikSemilog()
 
     Public Sub New()
@@ -1769,9 +1828,10 @@ Public Class FormSemilog
         Dim b As New Button()
         b.Text = "HITUNG" : b.Dock = DockStyle.Top : b.Height = 40
         AddHandler b.Click, AddressOf Hitung
-        tHasil = New TextBox()
-        tHasil.Multiline = True : tHasil.ReadOnly = True : tHasil.Dock = DockStyle.Fill
-        tHasil.ScrollBars = ScrollBars.Both : tHasil.WordWrap = False
+        tHasil = New RichTextBox()
+        tHasil.ReadOnly = True : tHasil.Dock = DockStyle.Fill
+        tHasil.ScrollBars = RichTextBoxScrollBars.Both : tHasil.WordWrap = False
+        tHasil.BorderStyle = BorderStyle.None
         tHasil.Font = New Font("Consolas", 10.5F)
         tHasil.BackColor = Tema.Papan : tHasil.ForeColor = Color.White
         kiri.Controls.Add(tHasil)
@@ -1832,23 +1892,22 @@ Public Class FormSemilog
 
             o.AppendLine()
             o.AppendLine("LANGKAH 2 - jumlahkan (n = " & n.ToString() & ")")
-            o.AppendLine("   Sx = " & F(sx) & "   Sy = " & F(sy))
-            o.AppendLine("   Sxy = " & F(sxy) & "  Sxx = " & F(sxx))
+            o.AppendLine("   " & ChrW(&H2211) & "x = " & F(sx) & "   " & ChrW(&H2211) & "y = " & F(sy))
+            o.AppendLine("   " & ChrW(&H2211) & "xy = " & F(sxy) & "  " & ChrW(&H2211) & "x^{2} = " & F(sxx))
             o.AppendLine("LANGKAH 3 - gradien")
-            o.AppendLine("   b = (n.Sxy - Sx.Sy) / (n.Sxx - Sx^2)")
-            o.AppendLine("     = " & F(b))
-            o.AppendLine("   a = (Sy - b.Sx) / n = " & F(a))
-            o.AppendLine("   r^2 = " & F(r2))
+            Tema.Pecahan(o, "b = ", "n" & ChrW(&HB7) & ChrW(&H2211) & "xy " & ChrW(&H2212) & " " & ChrW(&H2211) & "x" & ChrW(&HB7) & ChrW(&H2211) & "y", "n" & ChrW(&HB7) & ChrW(&H2211) & "x^{2} " & ChrW(&H2212) & " (" & ChrW(&H2211) & "x)^{2}", " = " & F(b))
+            Tema.Pecahan(o, "a = ", ChrW(&H2211) & "y " & ChrW(&H2212) & " b" & ChrW(&HB7) & ChrW(&H2211) & "x", "n", " = " & F(a))
+            o.AppendLine("   r^{2} = " & F(r2))
             o.AppendLine("LANGKAH 4 - parameter")
-            o.AppendLine("   k    = -2,303 x b = " & F(k) & " per jam")
-            o.AppendLine("   t1/2 = 0,693 / k = " & F(0.693 / k) & " jam")
-            o.AppendLine("   C0   = antilog a = " & F(c0) & " mg/L")
+            o.AppendLine("   k    = " & ChrW(&H2212) & "2,303 " & ChrW(&HD7) & " b = " & F(k) & " per jam")
+            Tema.Pecahan(o, "t_{1/2} = ", "0,693", "k", " = " & F(0.693 / k) & " jam")
+            o.AppendLine("   C_{0}   = antilog a = " & F(c0) & " mg/L")
             If tDosis.Text.Trim() <> "" Then
                 Dim vd As Double = Num(tDosis.Text) / c0
-                o.AppendLine("   Vd   = Dosis / C0 = " & F(vd) & " L")
-                o.AppendLine("   Cl   = k x Vd = " & F(k * vd) & " L/jam")
+                Tema.Pecahan(o, "V_{d}   = ", "Dosis", "C_{0}", " = " & F(vd) & " L")
+                o.AppendLine("   Cl   = k " & ChrW(&HD7) & " V_{d} = " & F(k * vd) & " L/jam")
             End If
-            tHasil.Text = o.ToString()
+            Tema.SetRumus(tHasil, o.ToString())
             grafik.T = waktu : grafik.C = kadar : grafik.A = a : grafik.B = b
             grafik.Invalidate()
         Catch ex As ApplicationException
